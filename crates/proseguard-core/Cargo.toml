@@ -1,0 +1,21 @@
+[package]
+name = "proseguard-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The Slop Sans phrase and passage detection as a Rust engine"
+exclude = ["tests/data"]
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+libm.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+unicode-normalization.workspace = true

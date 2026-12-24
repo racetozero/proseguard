@@ -1,0 +1,20 @@
+- id: proseguard
+  name: proseguard
+  description: Find AI clichés in Markdown and text files
+  entry: proseguard check
+  language: rust
+  types_or: [markdown, mdx, plain-text, rst, asciidoc]
+
+- id: proseguard-commit-msg
+  name: proseguard (commit message)
+  description: Find AI clichés in the commit message
+  entry: proseguard check
+  language: rust
+  stages: [commit-msg]
+
+- id: proseguard-system
+  name: proseguard (installed)
+  description: Use the proseguard command that is already on PATH
+  entry: proseguard check
+  language: system
+  types_or: [markdown, mdx, plain-text, rst, asciidoc]

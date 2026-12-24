@@ -1,0 +1,3 @@
+# The phrase data is compiled into the command and must keep its line endings.
+* text=auto eol=lf
+crates/proseguard-core/tests/data/* linguist-generated

@@ -1,0 +1,2 @@
+# The upstream phrase lists and the test data are full of slop on purpose.
+exclude = ["/crates/proseguard-core/data/", "/crates/proseguard-core/tests/data/"]
