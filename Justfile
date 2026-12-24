@@ -23,7 +23,7 @@ bench:
 
 # Compare the MiniLM scorer with the original. PATH is the Slop Sans file neural.js.
 minilm-test path:
-    @PROSEGUARD_MINILM="$(realpath "{{ path }}")" cargo test --release -p proseguard-core -- --ignored minilm
+    @PROSEGUARD_MINILM="$(realpath "{{ path }}")" cargo nextest run --release -p proseguard-core --run-ignored only minilm
 
 # Compare the rules and data with the newest upstream commit.
 upstream-check:

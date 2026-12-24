@@ -3,6 +3,10 @@
 # Copyright 2022-2024, axodotdev
 # SPDX-License-Identifier: MIT or Apache-2.0
 #
+# Proseguard overrides: the Homebrew formula uses the musl builds on Linux and is
+# pushed with a tap deploy key. `dist generate` removes these overrides. Reapply
+# them after a dist upgrade.
+#
 # CI that:
 #
 # * checks for a Git Tag that looks like a release
@@ -278,14 +282,57 @@ jobs:
 
           gh release create "${{ needs.plan.outputs.tag }}" --target "$RELEASE_COMMIT" $PRERELEASE_FLAG --title "$ANNOUNCEMENT_TITLE" --notes-file "$RUNNER_TEMP/notes.txt" artifacts/*
 
+  # Proseguard override: the deploy key can write only to the tap repository.
+  publish-homebrew-formula:
+    needs:
+      - plan
+      - host
+    runs-on: "ubuntu-22.04"
+    if: ${{ !fromJson(needs.plan.outputs.val).announcement_is_prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: true
+          repository: "racetozero/homebrew-tap"
+          ssh-key: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+      - name: Fetch homebrew formula
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: artifacts-build-global
+          path: ${{ runner.temp }}/global
+      - name: Commit formula
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          mkdir -p Formula
+          cp "$RUNNER_TEMP/global/proseguard.rb" Formula/proseguard.rb
+          # Homebrew does not pick a libc variant, and the gnu builds need a
+          # recent glibc, so point Linux at the static musl builds.
+          for arch in aarch64 x86_64; do
+            gnu=$(awk -v f="*proseguard-$arch-unknown-linux-gnu.tar.gz" '$2 == f { print $1 }' "$RUNNER_TEMP/global/sha256.sum")
+            musl=$(awk -v f="*proseguard-$arch-unknown-linux-musl.tar.gz" '$2 == f { print $1 }' "$RUNNER_TEMP/global/sha256.sum")
+            if [ -z "$gnu" ] || [ -z "$musl" ]; then
+              echo "::error::sha256.sum has no checksum for proseguard-$arch-unknown-linux-gnu.tar.gz or proseguard-$arch-unknown-linux-musl.tar.gz. Keep both Linux targets for $arch in dist-workspace.toml."
+              exit 1
+            fi
+            perl -0777 -pi -e "s/proseguard-$arch-unknown-linux-gnu/proseguard-$arch-unknown-linux-musl/ or die 'proseguard.rb has no $arch gnu URL. Check the dist formula template.'; s/$gnu/$musl/ or die 'proseguard.rb has no $arch gnu checksum. Check the dist formula template.'" Formula/proseguard.rb
+          done
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/proseguard.rb
+          git diff --cached --quiet && exit 0
+          git commit -m "proseguard $TAG"
+          git push
+
   announce:
     needs:
       - plan
       - host
+      - publish-homebrew-formula
     # use "always() && ..." to allow us to wait for all publish jobs while
     # still allowing individual publish jobs to skip themselves (for prereleases).
     # "host" however must run to completion, no skipping allowed!
-    if: ${{ always() && needs.host.result == 'success' }}
+    if: ${{ always() && needs.host.result == 'success' && (needs.publish-homebrew-formula.result == 'skipped' || needs.publish-homebrew-formula.result == 'success') }}
     runs-on: "ubuntu-22.04"
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

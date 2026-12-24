@@ -55,16 +55,23 @@ fn full_output_has_a_squiggle_below_the_phrase() {
 #[test]
 fn long_lines_are_cut_around_the_finding() {
     let directory = tempfile::tempdir().unwrap();
-    let source = format!("{}Buckle up. {}", "é ".repeat(200), "ü ".repeat(200));
+    let source = format!(
+        "First line.\n\n{}Buckle up.{}\n\nEnd.",
+        "é".repeat(200) + " ",
+        " ü".repeat(200)
+    );
     let result = run(directory.path(), &["check", "-"], &source);
-    let longest = result
-        .stdout
-        .lines()
-        .map(|line| line.chars().count())
-        .max()
-        .unwrap();
-    assert!(longest < 110, "{}", result.stdout);
-    assert!(result.stdout.contains("…"));
+    let expected = format!(
+        "3 | …{} Buckle up.{}…\n  | {}~~~~~~~~~\n",
+        "é".repeat(39),
+        " ü".repeat(19) + " ",
+        " ".repeat(41)
+    );
+    assert!(
+        result.stdout.contains(&expected),
+        "{}\n{expected}",
+        result.stdout
+    );
 
     let passage = "The ferry left at six and the dog slept. ".repeat(20);
     fs::write(
@@ -74,7 +81,7 @@ fn long_lines_are_cut_around_the_finding() {
     .unwrap();
     let result = run(directory.path(), &["check", "-"], &passage);
     let squiggle = result.stdout.lines().nth(2).unwrap();
-    assert!(squiggle.contains('~') && squiggle.len() < 110, "{squiggle}");
+    assert_eq!(squiggle, format!("  | {}", "~".repeat(81)));
 }
 
 #[test]
@@ -111,6 +118,19 @@ fn concise_json_and_github_output() {
     assert!(
         github.starts_with("::error file=a%2Cb.md,line=2,endLine=3,title=SLOP003::"),
         "{github}"
+    );
+    let text = "Buckle up.";
+    let short = run(
+        directory.path(),
+        &["check", "-", "--format", "github"],
+        text,
+    );
+    assert!(
+        short
+            .stdout
+            .starts_with("::error file=stdin.md,line=1,endLine=1,col=1,endColumn=10,"),
+        "{}",
+        short.stdout
     );
 }
 
@@ -151,6 +171,52 @@ fn exit_codes_and_options() {
 }
 
 #[test]
+fn a_closed_pipe_is_not_an_error() {
+    let directory = tempfile::tempdir().unwrap();
+    let slop = "Buckle up. ".repeat(500);
+    let paragraph = "The ferry left at six and the dog slept under it. ".repeat(20);
+    let passages = format!("{paragraph}\n\n").repeat(50);
+    for (arguments, text) in [
+        (
+            &["check", "-", "--exit-zero", "--format", "json"][..],
+            &slop,
+        ),
+        (&["check", "-", "--exit-zero", "--format", "concise"], &slop),
+        (&["score", "-", "--json"], &passages),
+        (&["score", "-"], &passages),
+    ] {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_proseguard"))
+            .args(arguments)
+            .current_dir(directory.path())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        drop(child.stdout.take());
+        let _ = child.stdin.take().unwrap().write_all(text.as_bytes());
+        let output = child.wait_with_output().unwrap();
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert_eq!(output.status.code(), Some(0), "{arguments:?}: {stderr}");
+    }
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn a_development_build_does_not_update() {
+    let directory = tempfile::tempdir().unwrap();
+    for name in ["update", "upgrade"] {
+        let result = run(directory.path(), &[name], "");
+        assert_eq!(result.code, 2);
+        assert!(
+            result.stderr.contains("development build"),
+            "{}",
+            result.stderr
+        );
+    }
+}
+
+#[test]
 fn score_and_rules() {
     let directory = tempfile::tempdir().unwrap();
     let text = "The ferry left at six and the dog slept under the bench. ".repeat(6);
@@ -161,6 +227,13 @@ fn score_and_rules() {
     assert_eq!(json["passages"].as_array().unwrap().len(), 1);
     let short = run(directory.path(), &["score", "-"], "Hello.");
     assert!(short.stdout.contains("45 words"), "{}", short.stdout);
+
+    fs::write(directory.path().join("a.md"), &text).unwrap();
+    let file = run(directory.path(), &["score", "a.md"], "");
+    assert!(file.stdout.starts_with("a.md:1: "), "{}", file.stdout);
+    let missing = run(directory.path(), &["score", "b.md"], "");
+    assert_eq!(missing.code, 2);
+    assert!(missing.stderr.contains("b.md"), "{}", missing.stderr);
 
     for model in ["rank", "probability", "conservative", "combined"] {
         let result = run(directory.path(), &["score", "-", "--model", model], &text);
@@ -179,6 +252,7 @@ fn score_and_rules() {
 
     let rules = run(directory.path(), &["rules"], "").stdout;
     assert_eq!(rules.lines().count(), 5);
+    assert!(rules.contains("seamlessly integrate"), "{rules}");
     assert!(rules.lines().last().unwrap().ends_with("(off by default)"));
     // The EcoGPT license requires this credit.
     assert!(

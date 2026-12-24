@@ -1,9 +1,15 @@
 # Proseguard
 
-[![Rust](https://img.shields.io/badge/Rust-stable-orange?logo=rust)](https://github.com/racetozero/proseguard/blob/main/rust-toolchain.toml)
+[![CI](https://github.com/racetozero/proseguard/actions/workflows/ci.yml/badge.svg)](https://github.com/racetozero/proseguard/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/racetozero/proseguard?sort=semver)](https://github.com/racetozero/proseguard/releases)
 [![Downloads](https://img.shields.io/github/downloads/racetozero/proseguard/total)](https://github.com/racetozero/proseguard/releases)
+[![Homebrew](<https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fracetozero%2Fhomebrew-tap%2Fmain%2FFormula%2Fproseguard.rb&search=version%20%22(%5B%5E%22%5D%2B)%22&replace=v%241&label=Homebrew&logo=homebrew>)](https://github.com/racetozero/homebrew-tap/blob/main/Formula/proseguard.rb)
+[![Rust](https://img.shields.io/badge/Rust-stable-orange?logo=rust)](https://github.com/racetozero/proseguard/blob/main/rust-toolchain.toml)
+[![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-informational)](#install)
+[![unsafe forbidden](https://img.shields.io/badge/unsafe-forbidden-success)](https://github.com/rust-secure-code/safety-dance)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
-Proseguard is a [fast](#performance) linter for AI clichés. Run it on your README
+Proseguard is a [fast](#performance) linter for AI clichés (AI slop). Run it on your README
 in the terminal, let a Git hook run it for you, or call it from Rust.
 
 ```console
@@ -31,7 +37,7 @@ of them.
 - **It sees through markup.** `let that **sink in**` is found, and so is a phrase
   that wraps to the next line.
 - **Your phrases.** Permit one, add one, or turn a rule off in `proseguard.toml`.
-- **Local.** No API key, no network request, no telemetry.
+- **Local.** No API key and no telemetry. Only `proseguard update` uses the network.
 
 A finding is a note about style. It does not prove who wrote a text.
 
@@ -48,6 +54,23 @@ Windows, including ARM64:
 ```powershell
 powershell -ExecutionPolicy ByPass -c "irm https://github.com/racetozero/proseguard/releases/latest/download/proseguard-installer.ps1 | iex"
 ```
+
+Update later with:
+
+```bash
+proseguard update
+```
+
+`proseguard update --check` only tells you if there is a newer release.
+
+Homebrew on macOS and Linux:
+
+```bash
+brew install racetozero/tap/proseguard
+```
+
+Homebrew owns this binary, so update it with
+`brew upgrade racetozero/tap/proseguard` instead of `proseguard update`.
 
 From source:
 
@@ -89,7 +112,7 @@ Add this to `.pre-commit-config.yaml`:
 default_install_hook_types: [pre-commit, commit-msg]
 repos:
   - repo: https://github.com/racetozero/proseguard
-    rev: v0.1.0
+    rev: v0.0.1
     hooks:
       - id: proseguard
       - id: proseguard-commit-msg
@@ -221,7 +244,7 @@ turn. Median of 30 runs, or 5 for proselint, range in brackets.
 | Tool                           |                  Time, ms | Peak RSS, MiB |
 | ------------------------------ | ------------------------: | ------------: |
 | ai-slop-lint 0.1.0 (`5c5bec8`) |      **38.2 [35.4–42.5]** |       **3.8** |
-| **Proseguard 0.1.0**           |         85.1 [79.5–117.9] |          11.8 |
+| **Proseguard 0.0.1**           |         85.1 [79.5–117.9] |          11.8 |
 | Vale 3.31.0, `Vale` style      |       208.4 [186.3–431.1] |         124.1 |
 | proselint 0.16.0               | 5,293.5 [5,245.8–5,994.0] |          41.2 |
 

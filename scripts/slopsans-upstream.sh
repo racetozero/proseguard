@@ -55,5 +55,5 @@ if [[ -n "$rules" ]]; then
   echo "Upstream also changed rule code. Compare it with crates/proseguard-core/src:"
   echo "$rules"
 fi
-PROSEGUARD_MINILM="$clone/dist/neural.js" cargo test --release --manifest-path "$repo_root/Cargo.toml" \
-  --workspace -- --include-ignored
+PROSEGUARD_MINILM="$clone/dist/neural.js" cargo nextest run --release --manifest-path "$repo_root/Cargo.toml" \
+  --workspace --run-ignored all

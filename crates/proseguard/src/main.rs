@@ -1,4 +1,5 @@
 mod render;
+mod update;
 
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -46,6 +47,13 @@ enum Command {
     },
     /// List the rules
     Rules,
+    /// Replace this program with the newest release
+    #[command(visible_alias = "upgrade")]
+    Update {
+        /// Only report if there is a newer release
+        #[arg(long)]
+        check: bool,
+    },
 }
 
 #[derive(Args)]
@@ -127,6 +135,10 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 config.passage_model_file = Some(std::path::absolute(file)?);
             }
             score(&file, json, &config, &mut out)
+        }
+        Command::Update { check } => {
+            update::run(check, &mut out)?;
+            Ok(ExitCode::SUCCESS)
         }
         Command::Rules => {
             for rule in Rule::ALL {
