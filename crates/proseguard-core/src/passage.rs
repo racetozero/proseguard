@@ -254,6 +254,8 @@ mod tests {
         assert_eq!(scorer.score("Let that sink in."), None);
         assert_eq!(scorer.score(&"слово ".repeat(60)), None);
         assert_eq!(scorer.score(""), None);
+        assert_eq!(scorer.score(&"word ".repeat(MIN_PASSAGE_WORDS - 1)), None);
+        assert!(scorer.score(&"word ".repeat(MIN_PASSAGE_WORDS)).is_some());
     }
 
     #[test]

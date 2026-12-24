@@ -424,6 +424,100 @@ impl Fields<'_> {
 mod tests {
     use super::*;
 
+    /// Write one protobuf field with bytes.
+    fn field(number: u8, bytes: &[u8]) -> Vec<u8> {
+        let mut result = vec![number << 3 | 2];
+        let mut length = bytes.len();
+        while length >= 0x80 {
+            result.push(length as u8 | 0x80);
+            length >>= 7;
+        }
+        result.push(length as u8);
+        result.extend(bytes);
+        result
+    }
+
+    /// A bundle with the shape of the real one, in which all weights are 0
+    /// except the last bias.
+    fn bundle(bias: f32) -> String {
+        let vocabulary: Vec<String> = (0..=END).map(|n| format!("word{n}")).collect();
+        let mut graph = Vec::new();
+        let mut tensor = |kind: u64, shape: &[usize], last: &[u8]| {
+            let size = if kind == FLOAT { 4 } else { 1 };
+            let mut data = vec![0; size * shape.iter().product::<usize>()];
+            let start = data.len() - last.len();
+            data[start..].copy_from_slice(last);
+            let mut bytes = Vec::new();
+            for &length in shape {
+                bytes.push(1 << 3);
+                let mut length = length;
+                while length >= 0x80 {
+                    bytes.push(length as u8 | 0x80);
+                    length >>= 7;
+                }
+                bytes.push(length as u8);
+            }
+            bytes.extend([2 << 3, kind as u8]);
+            bytes.extend(field(9, &data));
+            graph.extend(field(5, &bytes));
+        };
+        // The real file has single numbers between the weights.
+        tensor(FLOAT, &[], &[]);
+        tensor(INT8, &[vocabulary.len(), WIDTH], &[]);
+        tensor(FLOAT, &[vocabulary.len()], &[]);
+        tensor(FLOAT, &[POSITIONS, WIDTH], &[]);
+        tensor(FLOAT, &[WIDTH], &[]);
+        let mut parts = vec![None];
+        for _ in 0..LAYERS {
+            parts.extend([Some((WIDTH, WIDTH)); 4]);
+            parts.push(None);
+            parts.extend([Some((WIDTH, INNER_WIDTH)), Some((INNER_WIDTH, WIDTH)), None]);
+        }
+        parts.push(Some((WIDTH, WIDTH)));
+        for part in parts {
+            if let Some((input, output)) = part {
+                tensor(INT8, &[output, input], &[]);
+                tensor(FLOAT, &[output], &[]);
+                tensor(FLOAT, &[output], &[]);
+            } else {
+                tensor(FLOAT, &[WIDTH], &[]);
+                tensor(FLOAT, &[WIDTH], &[]);
+            }
+        }
+        tensor(FLOAT, &[1, WIDTH], &[]);
+        tensor(FLOAT, &[1], &bias.to_le_bytes());
+        format!(
+            "\nconst vocabulary={};\nconst network=\"{}\"\n",
+            serde_json::to_string(&vocabulary).unwrap(),
+            BASE64_STANDARD.encode(field(7, &graph))
+        )
+    }
+
+    #[test]
+    fn reads_the_weights_in_order() {
+        let model = MiniLm::new(&bundle(1.5)).ok().unwrap();
+        // Without other weights, only the last bias remains.
+        let expected = 1.0 / (1.0 + (-1.5_f32).exp());
+        assert!((model.score("word1 word2 unknown") - expected).abs() < 1e-6);
+        assert!((model.score("") - expected).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_damaged_file_is_an_error() {
+        let good = bundle(0.0);
+        let network = good.find("const network=").unwrap() + 15;
+        let cut = |from: usize, to: usize| format!("{}{}", &good[..from], &good[to..]);
+        for (name, bad) in [
+            ("a part is missing", cut(network + 4_000, good.len() - 2)),
+            ("the network is empty", cut(network, good.len() - 2)),
+            ("not base64", good.replace("network=\"", "network=\"!")),
+            ("a missing word", good.replace("\"word1\",", "")),
+            ("not JSON", good.replace("[\"word0\"", "[word0")),
+        ] {
+            assert_eq!(MiniLm::new(&bad).err(), Some(DAMAGED), "{name}");
+        }
+    }
+
     #[test]
     fn splits_words_like_bert() {
         let vocabulary = ["un", "##stop", "##pable", "cafe", "!", "日"];

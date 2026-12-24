@@ -41,6 +41,18 @@ fn spans_match_the_font() {
     );
 }
 
+/// The byte ranges and phrases must depend only on the words.
+#[test]
+fn case_and_line_breaks_do_not_change_the_spans() {
+    let engine = Engine::new();
+    for line in include_str!("data/font_spans.txt").lines() {
+        let text = line.replace(['[', ']'], "");
+        let expected = engine.find(&text);
+        assert_eq!(engine.find(&text.replace(' ', "\n")), expected, "{text}");
+        assert_eq!(engine.find(&text.to_ascii_uppercase()), expected, "{text}");
+    }
+}
+
 /// The largest difference between a model and its original on all passages. The
 /// columns of the file have the order of `PassageModel::ALL`.
 fn largest_difference(scorer: &Scorer) -> f64 {
@@ -111,6 +123,14 @@ fn reads_what_the_font_cannot() {
     assert_eq!(
         phrases("It’s not just a tool—it’s a movement."),
         one("It’s not just a tool—it’s", Kind::ContrastFrame)
+    );
+    // A phrase inside a frame is not a second match.
+    let nested = "It's not just a game changer, it's";
+    assert_eq!(phrases(nested), one(nested, Kind::ContrastFrame));
+    // Two other hyphens.
+    assert_eq!(
+        phrases("a game\u{2011}changer"),
+        one("game\u{2011}changer", Kind::StockPhrase)
     );
     // Zero-width characters and non-breaking spaces.
     assert_eq!(
