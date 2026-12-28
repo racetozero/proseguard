@@ -39,7 +39,7 @@ jobs:
         run: cargo run -- check --format github
 
   hooks:
-    runs-on: ubuntu-latest
+    runs-on: checklane-2vcpu
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Keep local agent files out of Git
@@ -54,7 +54,7 @@ jobs:
         run: tests/hooks.sh
 
   portable-engine:
-    runs-on: ubuntu-latest
+    runs-on: checklane-2vcpu
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@stable
@@ -64,7 +64,7 @@ jobs:
         run: cargo check -p proseguard-core --target wasm32-unknown-unknown
 
   minilm:
-    runs-on: ubuntu-latest
+    runs-on: checklane-2vcpu
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@stable
